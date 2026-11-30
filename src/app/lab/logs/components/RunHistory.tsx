@@ -22,6 +22,7 @@ import CellDiagram from '../../components/report/CellDiagram';
 import { secondaryBtn } from '../../components/report/ui';
 import { ManualInputNote } from '../../components/report/ModelInputNote';
 import { Bone } from '../../components/Skeletons';
+import ReportDownloadControls from '../../components/report/ReportDownloadControls';
 import PipelineResult, { type TracesStatus } from '../../pipeline/components/PipelineResult';
 import {
   FilterPanel,
@@ -346,6 +347,7 @@ export function RunDetail({ log, owner }: { log: RunLog; owner?: React.ReactNode
         tracesStatus={traces.status}
         onRetryTraces={traces.retry}
         footer={meta}
+        recordId={log.id}
       />
     );
   }
@@ -354,11 +356,14 @@ export function RunDetail({ log, owner }: { log: RunLog; owner?: React.ReactNode
   const input = Array.isArray(pred.input) ? pred.input : [];
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-12 md:gap-16">
-      <div className="flex items-center justify-between gap-4 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-1">
         <p className="min-w-0 text-sm text-foreground/70 leading-snug">
           <span className="font-medium text-foreground">Digital Lab</span> · 11 ratios entered manually
         </p>
-        {when}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <ReportDownloadControls recordId={log.id} kind="digital_lab" disabled={!log.id} />
+          {when}
+        </div>
       </div>
       <RiskVerdict tier={tier} prediction={prediction} />
       <ManualInputNote />
