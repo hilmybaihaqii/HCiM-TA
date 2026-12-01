@@ -360,14 +360,14 @@ export function RunDetail({ log, owner, fallback }: {
   const input = Array.isArray(pred.input) ? pred.input : [];
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-12 md:gap-16">
-      <div className="flex flex-wrap items-center justify-between gap-4 px-1">
-        <p className="min-w-0 text-sm text-foreground/70 leading-snug">
-          <span className="font-medium text-foreground">Digital Lab</span> · 11 ratios entered manually
-        </p>
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <ReportDownloadControls recordId={log.id} kind="digital_lab" disabled={!log.id} />
-          {when}
+      <div className="flex items-center justify-between gap-3 px-1 sm:items-end sm:gap-4">
+        <div className="min-w-0 sm:pb-2">
+          <p className="text-sm text-foreground/70 leading-snug">
+            <span className="font-medium text-foreground">Digital Lab</span> · 11 ratios entered manually
+          </p>
+          <div className="mt-1 sm:hidden">{when}</div>
         </div>
+        <ReportDownloadControls recordId={log.id} kind="digital_lab" disabled={!log.id} when={when} />
       </div>
       <RiskVerdict tier={tier} prediction={prediction} />
       <BiomarkerList
@@ -375,6 +375,7 @@ export function RunDetail({ log, owner, fallback }: {
         tier={tier}
         shap={shap}
         explaining={false}
+        showInputs
         emptyDriversMessage="No driver analysis (SHAP) was recorded for this run."
       />
       {meta}

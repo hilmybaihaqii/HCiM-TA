@@ -13,7 +13,7 @@ import BiomarkerList from '../../components/report/BiomarkerList';
 import CellDiagram from '../../components/report/CellDiagram';
 import ModelInputNote from '../../components/report/ModelInputNote';
 import ReportDownloadControls from '../../components/report/ReportDownloadControls';
-import { SectionHead, TabRail, primaryBtn, secondaryBtn, textLink } from '../../components/report/ui';
+import { SectionHead, TabRail, primaryBtn, primaryBtnSm, secondaryBtn, textLink } from '../../components/report/ui';
 import DrugInputs from './DrugInputs';
 import { BiomarkerMatrix, MethodNote, TracesSection, doseSeriesLabel, useTraceSeries } from './SimulationPanel';
 
@@ -187,7 +187,7 @@ export default function PipelineResult({
     // Satu kolom konten yang konsisten; di layar lebar baris tidak melebar berlebihan
     <div className={`w-full max-w-5xl mx-auto flex flex-col ${embedded ? 'gap-12 md:gap-16' : 'gap-14 md:gap-20 pb-20'}`}>
       {/* ---------- Baris atas: obat di kiri, simulasi baru di kanan ---------- */}
-      <div className="flex flex-wrap items-end justify-between gap-4 px-1">
+      <div className="flex items-end justify-between gap-3 px-1 sm:gap-4">
         {/* Nama obat dibuat menonjol: ini yang pertama dicari pengguna di setiap hasil */}
         <div className="min-w-0">
           <p className="text-xs text-foreground/60">{drug ? 'Drug' : 'Compound'}</p>
@@ -195,15 +195,20 @@ export default function PipelineResult({
             {drug ? formatDrugName(drug) : 'Custom compound'}
           </h2>
           {cipaRisk && <CipaReference tier={normalizeTier(cipaRisk)} />}
+          {/* Riwayat di ponsel: tanggal di bawah nama obat (tombol unduh hanya ikon) */}
+          {header && <div className="mt-1.5 sm:hidden">{header}</div>}
         </div>
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <ReportDownloadControls recordId={exportId} kind="pipeline" disabled={!exportId} />
-          {header ?? (onRunAnother && (
-            <button type="button" onClick={onRunAnother} className={`${primaryBtn} max-sm:px-3.5 max-sm:py-2 max-sm:text-xs`}>
+        <ReportDownloadControls
+          recordId={exportId}
+          kind="pipeline"
+          disabled={!exportId}
+          when={header}
+          action={!header && onRunAnother && (
+            <button type="button" onClick={onRunAnother} className={primaryBtnSm}>
               New simulation
             </button>
-          ))}
-        </div>
+          )}
+        />
       </div>
 
       {/* ---------- 1. Vonis hasil run (selalu dari mean ratios job, dirender sekali per run) ---------- */}

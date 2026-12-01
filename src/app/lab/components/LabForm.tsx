@@ -1,11 +1,116 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { commaDecimal, formatComma, parseDecimal } from '@/lib/decimal';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-// Asumsikan data ini diimpor dari src/data/compounds.ts
-import { BIOMARKERS, COMPOUND_LIBRARY } from '@/data/compounds';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { BIOMARKERS, COMPOUND_LIBRARY, DATA_SOURCES, type DataSource, type DrugSet } from '@/data/compounds';
+import { getTierColor } from '@/lib/tierColor';
+
+const RISK_LABEL = { low: 'Low risk', intermediate: 'Intermediate risk', high: 'High risk' } as const;
+const SOURCE_LABEL = Object.fromEntries(DATA_SOURCES.map(s => [s.id, s.label])) as Record<DataSource, string>;
+
+/** Pilihan bersegmen (rel abu-abu, pil putih untuk yang aktif) */
+function Segmented({ label, options, value, onChange }: {
+  label: string;
+  options: { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex w-full sm:w-auto rounded-full border border-foreground/8 bg-foreground/[0.04] p-1">
+      {options.map(o => {
+        const active = o.id === value;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.id)}
+            className={`flex-1 sm:flex-none whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none focus-visible:ring-2 focus-visible:ring-action/40
+              ${active ? 'bg-surface-white text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-foreground/60 hover:text-foreground'}`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const GROUP_LABEL: Record<DrugSet, string> = { training: 'Training', testing: 'Testing' };
+
+/** Ponsel: satu tombol kecil "Manual · Testing" yang membuka pilihan sumber data & kelompok obat */
+function DrugFilter({ source, group, counts, onSource, onGroup }: {
+  source: DataSource;
+  group: DrugSet;
+  counts: Record<DrugSet, number>;
+  onSource: (s: DataSource) => void;
+  onGroup: (g: DrugSet) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  const option = (active: boolean, label: React.ReactNode, onClick: () => void, key: string) => (
+    <button
+      key={key}
+      type="button"
+      role="menuitemradio"
+      aria-checked={active}
+      onClick={onClick}
+      className={`flex w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-left text-sm transition-colors ${active ? 'bg-foreground/5 font-medium text-foreground' : 'text-foreground/70 hover:bg-foreground/5'}`}
+    >
+      <span>{label}</span>
+      {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+    </button>
+  );
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface-white py-1.5 pl-2.5 pr-3 text-xs font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-[border-color,scale] duration-200 active:scale-[0.97] ${open ? 'border-action' : 'border-foreground/15'}`}
+      >
+        <SlidersHorizontal className="h-3.5 w-3.5 text-foreground/60" aria-hidden="true" />
+        <span>{SOURCE_LABEL[source]}</span>
+        <span className="text-foreground/35" aria-hidden="true">·</span>
+        <span>{GROUP_LABEL[group]}</span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            className="absolute right-0 top-full z-30 mt-2 w-60 origin-top-right rounded-card border border-foreground/10 bg-surface-white p-1.5 shadow-[0_12px_28px_-8px_rgba(0,0,0,0.18)]"
+          >
+            <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground/45">Data source</p>
+            {DATA_SOURCES.map(d => option(d.id === source, d.label, () => onSource(d.id), d.id))}
+            <div className="my-1.5 h-px bg-foreground/8" />
+            <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground/45">Drug group</p>
+            {(['training', 'testing'] as const).map(g =>
+              option(g === group, `${GROUP_LABEL[g]} (${counts[g]})`, () => { onGroup(g); setOpen(false); }, g))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 /** Sama dengan breakpoint md Tailwind (768px) */
 const MOBILE_QUERY = '(max-width: 767.98px)';
@@ -17,6 +122,8 @@ export default function LabForm({ onSubmit, initial }: {
 }) {
   const [values, setValues] = useState<string[]>(() => (initial?.length === 11 ? initial.map(String) : Array(11).fill('')));
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [source, setSource] = useState<DataSource>('manual');
+  const [group, setGroup] = useState<DrugSet>('testing');
   const [page, setPage] = useState(0);
   // Nilai awal langsung dari media query (area lab hanya dirender di client), supaya render pertama
   // di ponsel sudah 4 obat, tidak 12 lalu melompat.
@@ -36,6 +143,19 @@ export default function LabForm({ onSubmit, initial }: {
   const injectPreset = (presetId: string, presetValues: number[]) => {
     setValues(presetValues.map(formatComma));
     setActivePreset(presetId);
+  };
+
+  /** Kosongkan ke-11 kolom (mis. setelah tidak sengaja memilih obat) */
+  const clearValues = () => {
+    setValues(Array(11).fill(''));
+    setActivePreset(null);
+  };
+
+  /** Ganti sumber data; obat yang sedang dipilih ikut diisi ulang dari sampel sumber baru */
+  const changeSource = (next: DataSource) => {
+    setSource(next);
+    const drug = COMPOUND_LIBRARY.find(d => d.id === activePreset);
+    if (drug) setValues(drug.values[next].map(formatComma));
   };
 
   const handleManualInput = (idx: number, val: string) => {
@@ -58,11 +178,16 @@ export default function LabForm({ onSubmit, initial }: {
   const invalid = values.map(v => v !== '' && parseDecimal(v) === null);
   const isReady = filledCount === BIOMARKERS.length && !invalid.some(Boolean);
 
-  // Logika pembagian data untuk paginasi 4 obat di mobile
-  const itemsPerPage = isMobile ? 4 : 12;
-  const totalItems = 12; 
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const paginatedDrugs = COMPOUND_LIBRARY.slice(0, totalItems).slice(page * itemsPerPage, (page + 1) * itemsPerPage);
+  // Obat di kelompok yang dipilih; di ponsel 4 per halaman, di layar lebar semua sekaligus
+  const counts = {
+    training: COMPOUND_LIBRARY.filter(d => d.set === 'training').length,
+    testing: COMPOUND_LIBRARY.filter(d => d.set === 'testing').length,
+  };
+  const groupDrugs = COMPOUND_LIBRARY.filter(d => d.set === group);
+  const itemsPerPage = isMobile ? 4 : groupDrugs.length;
+  const totalPages = Math.max(1, Math.ceil(groupDrugs.length / itemsPerPage));
+  const pageDrugs = groupDrugs.slice(page * itemsPerPage, (page + 1) * itemsPerPage);
+  const selectedDrug = COMPOUND_LIBRARY.find(d => d.id === activePreset);
 
   return (
     <motion.div
@@ -73,10 +198,6 @@ export default function LabForm({ onSubmit, initial }: {
       {/* ID TOUR DITAMBAHKAN DI SINI */}
       <div id="tour-lab-form" className="bg-surface-white/80 backdrop-blur-md border border-foreground/4 shadow-[0_24px_60px_rgba(0,0,0,0.02)] rounded-sheet p-5 md:p-8 relative overflow-hidden">
         
-        {/* Dekorasi Garis Kaca HUD */}
-        <div className="absolute top-0 left-10 w-px h-4 bg-foreground/10" />
-        <div className="absolute top-4 left-6 w-8 h-px bg-foreground/10" />
-
         {/* =========================================================
             1. HEADER MATRIX
             ========================================================= */}
@@ -145,93 +266,99 @@ export default function LabForm({ onSubmit, initial }: {
           </div>
 
           {/* =========================================================
-              3. AUTO-FILL COMPOUND LIBRARY (PAGINATED GRID)
+              3. PILIH OBAT: sumber data, kelompok training/testing, lalu obatnya
               ========================================================= */}
-          {/* ID TOUR DITAMBAHKAN DI SINI */}
           <div id="tour-preset-drugs" className="mt-8 pt-8 border-t border-foreground/4">
-            
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-foreground">
-                    Start from a known drug
-                  </span>
-                </div>
-                <p className="text-[10px] md:text-[11px] text-muted leading-relaxed">
-                  Fills in all 11 values from the CiPA reference data.
-                </p>
-              </div>
 
-              {/* Data Source Footnote Label */}
-              <div className="flex items-center gap-1.5 bg-foreground/3 border border-foreground/5 px-3 py-1.5 rounded-full shrink-0">
-                <span className="text-[10px] text-muted">
-                  Source: CiPA in-silico data
+            <div className="mb-5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 text-[10px] font-bold uppercase tracking-[0.15em] text-foreground">
+                  {/* Di ponsel judul dipendekkan supaya muat satu baris dengan tombol filter */}
+                  <span className="md:hidden">Known drugs</span>
+                  <span className="hidden md:inline">Start from a known drug</span>
                 </span>
+                {/* Ponsel: pilihan diringkas jadi satu tombol filter di pojok kanan atas */}
+                <div className="md:hidden">
+                  <DrugFilter
+                    source={source}
+                    group={group}
+                    counts={counts}
+                    onSource={changeSource}
+                    onGroup={g => { setGroup(g); setPage(0); }}
+                  />
+                </div>
               </div>
+              <p className="text-[11px] md:text-xs text-muted leading-relaxed max-w-2xl">
+                Fills in all 11 values with one sample from the CiPA dataset. Pick the data source, then a drug.
+              </p>
             </div>
 
-            {/* Area Grid Pil Obat */}
-            <div className="relative min-h-55 md:min-h-0">
-              <AnimatePresence mode="wait">
+            {/* Layar lebar: sumber data & kelompok obat sebagai pilihan bersegmen */}
+            <div className="mb-4 hidden items-center justify-between gap-3 md:flex">
+              <Segmented
+                label="Data source"
+                options={DATA_SOURCES.map(s => ({ id: s.id, label: s.label }))}
+                value={source}
+                onChange={id => changeSource(id as DataSource)}
+              />
+              <Segmented
+                label="Drug group"
+                options={[
+                  { id: 'training', label: `Training Set` },
+                  { id: 'testing', label: `Testing Set` },
+                ]}
+                value={group}
+                onChange={id => { setGroup(id as DrugSet); setPage(0); }}
+              />
+            </div>
+
+            {/* Catatan jujur tentang kelompok yang sedang dilihat */}
+            <p className="mb-4 text-[11px] md:text-xs leading-relaxed text-foreground/60">
+              {group === 'training'
+                ? 'The model was trained on these drugs, so its result for them is expected to match the CiPA label.'
+                : 'The model never saw these drugs during training, so they show how it handles new compounds.'}
+            </p>
+
+            {/* Kartu obat */}
+            <div className="relative">
+              <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={page}
-                  initial={{ opacity: 0, x: 8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -8 }}
-                  transition={{ duration: 0.25, ease: "easeInOut" }}
-                  className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3"
+                  key={`${group}-${page}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
                 >
-                  {paginatedDrugs.map((drug) => {
+                  {pageDrugs.map(drug => {
                     const isSelected = activePreset === drug.id;
-                    
+                    const tier = getTierColor(drug.risk);
                     return (
                       <button
                         key={drug.id}
                         type="button"
-                        onClick={() => injectPreset(drug.id, drug.values)}
-                        className={`group relative flex items-stretch h-12 w-full rounded-control transition-all duration-300 overflow-hidden outline-none text-left
-                          ${isSelected 
-                            ? 'bg-surface-white border-transparent ring-1 ring-action/60 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.1)] scale-[1.02]' 
-                            : 'bg-surface-white/60 border border-foreground/10 hover:border-foreground/20 hover:shadow-md hover:-translate-y-0.5 backdrop-blur-sm'
-                          }
-                        `}
+                        aria-pressed={isSelected}
+                        onClick={() => injectPreset(drug.id, drug.values[source])}
+                        className={`group flex w-full flex-col rounded-card border bg-surface-white text-left text-foreground transition-[border-color,box-shadow,translate,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action
+                          ${isSelected
+                            ? 'border-action ring-1 ring-action shadow-[0_10px_24px_-16px_rgba(0,0,0,0.35)]'
+                            : 'border-foreground/10 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-[0_12px_24px_-18px_rgba(0,0,0,0.35)]'}`}
                       >
-                        {/* Sisi Kiri Kapsul */}
-                        <div className={`relative w-11 shrink-0 flex items-center justify-center transition-all duration-300
-                          ${isSelected 
-                            ? 'bg-action text-surface-white' 
-                            : 'bg-foreground/4 text-muted group-hover:bg-foreground/8 group-hover:text-foreground'
-                          }
-                        `}>
-                          <svg className="w-4 h-4 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/>
-                            <path d="m8.5 8.5 7 7"/>
-                          </svg>
-                          {isSelected && (
-                            <div className="absolute inset-0 bg-linear-to-b from-white/20 to-transparent opacity-80 pointer-events-none" />
-                          )}
-                        </div>
-
-                        {/* Garis Pembatas Kapsul */}
-                        <div className={`w-px shrink-0 transition-colors duration-300 
-                          ${isSelected ? 'bg-action/20' : 'bg-foreground/5 group-hover:bg-foreground/10'}
-                        `} />
-
-                        {/* Sisi Kanan Kapsul */}
-                        <div className={`flex-1 min-w-0 px-3.5 flex flex-col justify-center transition-all duration-300
-                          ${isSelected ? 'bg-action/5' : 'bg-transparent'}
-                        `}>
-                          <span className={`text-xs font-bold tracking-tight truncate block w-full transition-colors 
-                            ${isSelected ? 'text-action' : 'text-foreground group-hover:text-foreground/80'}
-                          `}>
-                            {drug.name}
+                        <span className="flex flex-col px-3.5 pt-3 pb-2.5">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate text-[15px] font-medium tracking-tight">{drug.name}</span>
+                            {isSelected && <Check className="h-4 w-4 shrink-0 text-action" aria-hidden="true" />}
                           </span>
-                          <span className={`text-[8px] font-mono tracking-wider uppercase truncate block w-full mt-0.5 transition-colors
-                            ${isSelected ? 'text-action/60' : 'text-muted/50'}
-                          `}>
-                            {drug.type}
+                          {/* Kelas obat & label risiko CiPA dari dataset */}
+                          <span className="mt-0.5 flex items-baseline justify-between gap-3 text-xs">
+                            <span className="min-w-0 truncate text-foreground/55">{drug.type}</span>
+                            <span className={`shrink-0 font-medium ${tier.text}`}>{RISK_LABEL[drug.risk]}</span>
                           </span>
-                        </div>
+                        </span>
+                        {/* Asal nilai yang akan diisi: satu sampel nyata dari sumber yang dipilih */}
+                        <span className={`truncate rounded-b-[inherit] border-t px-3.5 py-2 text-[11px] ${isSelected ? 'border-foreground/12 bg-foreground/[0.03] text-foreground/70' : 'border-foreground/8 bg-foreground/[0.015] text-foreground/55'}`}>
+                          {`1 sample from ${SOURCE_LABEL[source]} data`}
+                        </span>
                       </button>
                     );
                   })}
@@ -239,55 +366,45 @@ export default function LabForm({ onSubmit, initial }: {
               </AnimatePresence>
             </div>
 
-            {/* Navigasi Paginasi Profesional dengan Arrow (Hanya Aktif di Mobile) */}
+            {/* Halaman (hanya di ponsel) */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-6 md:hidden">
-                {/* Tombol Previous */}
-                <button
-                  type="button"
-                  disabled={page === 0}
-                  onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border outline-none
-                    ${page === 0 
-                      ? 'border-foreground/5 text-muted/20 cursor-not-allowed' 
-                      : 'border-foreground/10 text-muted hover:text-action hover:bg-action/10 active:scale-90'
-                    }`}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                {/* Nomor Halaman */}
+              <div className="mt-5 flex items-center justify-between gap-3 md:hidden">
+                {/* Nomor halaman di kiri, panah di kanan: sejajar dengan tepi kartu */}
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }).map((_, idx) => (
                     <button
                       key={idx}
                       type="button"
+                      aria-label={`Page ${idx + 1}`}
+                      aria-current={page === idx ? 'page' : undefined}
                       onClick={() => setPage(idx)}
-                      className={`w-7 h-7 rounded-full text-[11px] font-mono font-medium transition-all duration-300 flex items-center justify-center outline-none
-                        ${page === idx
-                          ? 'bg-action text-surface-white shadow-sm scale-105'
-                          : 'bg-foreground/5 text-muted hover:bg-action/10 hover:text-action'
-                        }
-                      `}
+                      className={`w-8 h-8 rounded-full text-[11px] font-mono transition-colors flex items-center justify-center
+                        ${page === idx ? 'bg-action text-surface-white' : 'bg-foreground/5 text-muted hover:text-action'}`}
                     >
                       {idx + 1}
                     </button>
                   ))}
                 </div>
-
-                {/* Tombol Next */}
-                <button
-                  type="button"
-                  disabled={page === totalPages - 1}
-                  onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-all border outline-none
-                    ${page === totalPages - 1 
-                      ? 'border-foreground/5 text-muted/20 cursor-not-allowed' 
-                      : 'border-foreground/10 text-muted hover:text-action hover:bg-action/10 active:scale-90'
-                    }`}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous drugs"
+                    disabled={page === 0}
+                    onClick={() => setPage(p => Math.max(0, p - 1))}
+                    className="w-8 h-8 rounded-full flex items-center justify-center border border-foreground/10 text-muted transition-colors hover:text-action disabled:opacity-30"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next drugs"
+                    disabled={page === totalPages - 1}
+                    onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                    className="w-8 h-8 rounded-full flex items-center justify-center border border-foreground/10 text-muted transition-colors hover:text-action disabled:opacity-30"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -295,22 +412,39 @@ export default function LabForm({ onSubmit, initial }: {
           {/* =========================================================
               4. ACTION FOOTER
               ========================================================= */}
-          <div className="mt-10 pt-6 border-t border-foreground/4 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="mt-10 pt-6 border-t border-foreground/4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-5 sm:gap-6">
             <div className="flex items-center gap-3">
               <div className="flex flex-col">
                 <span className="text-[10px] font-mono text-muted uppercase tracking-widest">Filled in</span>
                 <span className={`text-sm font-medium ${isReady ? 'text-foreground' : 'text-muted'}`}>
                   {filledCount} of 11 values
                 </span>
+                {selectedDrug && (
+                  <span className="mt-0.5 text-[11px] text-foreground/55">
+                    <span data-i18n-skip>{selectedDrug.name}</span>
+                    {' · '}
+                    <span>{`1 sample from ${SOURCE_LABEL[source]} data`}</span>
+                  </span>
+                )}
               </div>
             </div>
 
+            <div className="flex w-full items-center gap-3 sm:w-auto">
+            {filledCount > 0 && (
+              <button
+                type="button"
+                onClick={clearValues}
+                className="bubble bubble-ink shrink-0 rounded-full border border-foreground/15 bg-surface-white px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.15em] text-foreground/75 transition-[border-color,color,scale] duration-200 hover:border-action active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+              >
+                Clear
+              </button>
+            )}
             {/* ID TOUR DITAMBAHKAN DI SINI */}
             <button 
               id="tour-start-button"
               type="submit"
               disabled={!isReady}
-              className={`bubble group flex items-center justify-center gap-3 w-full sm:w-auto px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.15em] transition-all duration-300 rounded-full shadow-lg 
+              className={`bubble group flex flex-1 sm:flex-none items-center justify-center gap-3 px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.15em] transition-all duration-300 rounded-full shadow-lg 
                 ${isReady
                   ? 'bg-accent text-surface-white hover:bg-accent-dark hover:shadow-accent/25 hover:scale-[1.02] active:scale-95 cursor-pointer'
                   : 'bg-foreground/10 text-muted/50 shadow-none cursor-not-allowed'
@@ -320,6 +454,7 @@ export default function LabForm({ onSubmit, initial }: {
               Predict risk
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
             </button>
+            </div>
           </div>
         </form>
 
