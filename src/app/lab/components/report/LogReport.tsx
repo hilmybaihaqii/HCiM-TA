@@ -109,6 +109,7 @@ export default function LogReport({ tier, prediction, ratios, shap, note, meta }
           shap={shap ?? undefined}
           explaining={false}
           emptyDriversMessage="No driver analysis (SHAP) is stored with this record."
+          showInputs
         />
       ) : (
         <p className="text-sm text-foreground/70">No biomarker values were stored with this record.</p>

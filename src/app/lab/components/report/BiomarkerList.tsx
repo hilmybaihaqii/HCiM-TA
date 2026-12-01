@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { FEATURES, formatChange, ratioChange } from '@/lib/pipeline';
+import { formatComma } from '@/lib/decimal';
+import { BIOMARKERS } from '@/data/compounds';
 import { isStrongChange } from '@/lib/biomarkerHighlight';
 import { getTierCssVar } from '@/lib/tierColor';
 import type { ShapData } from '@/lib/predict';
@@ -27,6 +29,9 @@ type Feature = (typeof FEATURES)[number];
 const ZEBRA = 'odd:bg-[color-mix(in_srgb,var(--foreground)_3.5%,var(--background))]';
 const numFmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
 const fmtNum = (v?: number | null) => (typeof v === 'number' && Number.isFinite(v) ? numFmt.format(v) : '—');
+/** Nilai Digital Lab seperti saat diketik: koma desimal, maks. 6 angka penting (membuang sisa pembulatan float dari server) */
+const fmtEntered = (v?: number | null) =>
+  typeof v === 'number' && Number.isFinite(v) ? formatComma(Number(v.toPrecision(6))) : '—';
 const fmtShap = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(3)}`;
 
 /** Kalimat pengaruh ke model untuk satu biomarker (dari SHAP) */
@@ -121,15 +126,21 @@ function ColumnHead({ grid, children }: { grid: string; children: React.ReactNod
 const DRIVER_GRID = 'grid grid-cols-[6.25rem_1fr_3.75rem_1rem] sm:grid-cols-[14rem_1fr_5rem_1rem] items-center gap-3 sm:gap-5';
 // Slide 2 (dengan nilai mentah): nama | bar | tanpa obat | dengan obat | % | panah. Ponsel: nama | bar | % | panah.
 const CHANGE_GRID_RAW = 'grid grid-cols-[6.25rem_1fr_3.25rem_1rem] sm:grid-cols-[12rem_1fr_5rem_5rem_4rem_1rem] items-center gap-3 sm:gap-4';
-// Slide 2 (hanya rasio, Digital Lab): nama | bar | rasio (sm+) | % | panah
-const CHANGE_GRID_RATIO = 'grid grid-cols-[6.25rem_1fr_3.25rem_1rem] sm:grid-cols-[13rem_1fr_5rem_4rem_1rem] items-center gap-3 sm:gap-5';
 
 const SLIDES = [
   { id: 'drivers', label: 'Main drivers' },
   { id: 'change', label: 'Drug effect' },
 ] as const;
+/** Digital Lab (hasil & riwayat): slide kedua berisi 11 nilai yang dimasukkan */
+const INPUT_SLIDES = [
+  { id: 'drivers', label: 'Main drivers' },
+  { id: 'values', label: 'Values entered' },
+] as const;
+/** Daftar nilai: biomarker | kategori (layar lebar) | nilai */
+const VALUES_GRID = 'grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_8rem] items-center gap-x-4 sm:gap-x-6';
+const CATEGORY = Object.fromEntries(BIOMARKERS.map(b => [b.id, b.cat])) as Record<string, string>;
 
-export default function BiomarkerList({ ratios, control, drug, tier, shap, explaining = false, shapError, onExplain, driversNote, meta, emptyDriversMessage }: {
+export default function BiomarkerList({ ratios, control, drug, tier, shap, explaining = false, shapError, onExplain, driversNote, meta, emptyDriversMessage, showInputs = false }: {
   ratios: (number | null)[];
   /** Nilai mentah sel tanpa obat (Full Pipeline) */
   control?: Record<string, number | null>;
@@ -148,6 +159,8 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
   meta?: React.ReactNode;
   /** Pesan statis jika SHAP kosong/tidak tersedia (mis. Full Pipeline tanpa retry client-side) */
   emptyDriversMessage?: React.ReactNode;
+  /** Tanpa data simulasi: tambahkan tab "Values entered" (riwayat Digital Lab) */
+  showInputs?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [slide, setSlide] = useState(0);
@@ -158,8 +171,9 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
   const settle = useRef(0);
   useEffect(() => () => window.clearTimeout(settle.current), []);
   const hasRaw = !!(control || drug);
-  // Tanpa data simulasi tidak ada "efek obat" yang bisa ditunjukkan; cukup slide SHAP
-  const showChange = hasRaw;
+  // Dengan data simulasi: SHAP + efek obat. Riwayat Digital Lab: SHAP + nilai yang dimasukkan. Selain itu cukup SHAP.
+  const tabbed = hasRaw || showInputs;
+  const slides = hasRaw ? SLIDES : INPUT_SLIDES;
   const knownTier = tier && tier !== 'unknown' ? tier : undefined;
   const tierColor = knownTier ? getTierCssVar(knownTier) : undefined;
 
@@ -227,7 +241,7 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
               <Stat label="With drug" value={fmtNum(drug?.[r.key])} />
             </>
           ) : (
-            <Stat label="Ratio entered" value={fmtNum(r.ratio)} accent={strong} />
+            <Stat label="Ratio entered" value={fmtEntered(r.ratio)} accent={strong} />
           )}
           <Stat label="Influence" value={rank > 0 ? `#${rank} of 11` : '—'} />
         </dl>
@@ -299,21 +313,15 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
     );
   }
 
-  /* ---------- isi slide 2: perubahan ---------- */
-  const changeGrid = hasRaw ? CHANGE_GRID_RAW : CHANGE_GRID_RATIO;
+  /* ---------- isi slide 2 (dengan data simulasi): efek obat ---------- */
+  const changeGrid = CHANGE_GRID_RAW;
   const changeBody = (
     <>
       <ColumnHead grid={changeGrid}>
         <span>Biomarker</span>
         <span className="flex justify-between"><span>lower</span><span>same</span><span>higher</span></span>
-        {hasRaw ? (
-          <>
-            <span className="hidden sm:block text-right">Without drug</span>
-            <span className="hidden sm:block text-right">With drug</span>
-          </>
-        ) : (
-          <span className="hidden sm:block text-right">Ratio</span>
-        )}
+        <span className="hidden sm:block text-right">Without drug</span>
+        <span className="hidden sm:block text-right">With drug</span>
         <span className="text-right">Change</span>
         <span />
       </ColumnHead>
@@ -333,14 +341,8 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
                 <>
                   <Name k={r.key} mark={rank > 0 && rank <= 3} open={open === id} markColor={tierColor} />
                   <SplitBar value={r.change === null ? null : r.change / maxDev} tone={strong ? 'accent' : 'muted'} />
-                  {hasRaw ? (
-                    <>
-                      <span className="hidden sm:block text-right font-mono text-sm tabular-nums text-foreground/70">{fmtNum(control?.[r.key])}</span>
-                      <span className="hidden sm:block text-right font-mono text-sm tabular-nums text-foreground">{fmtNum(drug?.[r.key])}</span>
-                    </>
-                  ) : (
-                    <span className="hidden sm:block text-right font-mono text-sm tabular-nums text-foreground/70">{fmtNum(r.ratio)}</span>
-                  )}
+                  <span className="hidden sm:block text-right font-mono text-sm tabular-nums text-foreground/70">{fmtNum(control?.[r.key])}</span>
+                  <span className="hidden sm:block text-right font-mono text-sm tabular-nums text-foreground">{fmtNum(drug?.[r.key])}</span>
                   <span className={`text-right font-mono text-sm tabular-nums ${strong ? 'text-accent font-semibold' : 'text-foreground/70'}`}>
                     {formatChange(r.change)}
                   </span>
@@ -354,6 +356,31 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
     </>
   );
 
+  /* ---------- isi slide 2 (Digital Lab): nilai yang dimasukkan, urutan input ---------- */
+  const valuesBody = (
+    <div className="overflow-hidden rounded-card border border-foreground/10 bg-surface-white/70">
+      <div className={`${VALUES_GRID} border-b border-foreground/10 bg-foreground/[0.03] px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-foreground/50`}>
+        <span>Biomarker</span>
+        <span className="hidden sm:block">Category</span>
+        <span className="text-right">Value</span>
+      </div>
+      <ul className="divide-y divide-foreground/8">
+        {base.map(r => (
+            <li key={r.key} className={`${VALUES_GRID} px-4 py-3`}>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground" data-i18n-skip>{r.key}</span>
+                <span className="block truncate text-xs text-foreground/55">{SHORT_DESC[r.key]}</span>
+              </span>
+              <span className="hidden truncate text-sm text-foreground/65 sm:block">{CATEGORY[r.key]}</span>
+              <span className="text-right font-mono text-sm tabular-nums text-foreground" data-i18n-skip>
+                {fmtEntered(r.ratio)}
+              </span>
+            </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   const driversIntro = (
     <p className="mb-4 text-sm text-foreground/70 leading-relaxed">
       Which biomarkers moved the risk model most, from SHAP. Bars to the right pushed it toward this result.{' '}
@@ -362,7 +389,7 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
     </p>
   );
 
-  if (!showChange) {
+  if (!tabbed) {
     return (
       <section aria-labelledby="biomarkers-heading">
         <SectionHead id="biomarkers-heading" title="11 biomarkers" guideTopic="shap" meta={meta} />
@@ -380,9 +407,9 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
 
       <div className="mt-5">
         <TabRail
-          tabs={SLIDES}
-          value={SLIDES[slide].id}
-          onChange={id => goTo(SLIDES.findIndex(s => s.id === id))}
+          tabs={slides}
+          value={slides[slide].id}
+          onChange={id => goTo(slides.findIndex(s => s.id === id))}
           label="Biomarker view"
           railRef={rail}
           panelPrefix="slide"
@@ -400,13 +427,23 @@ export default function BiomarkerList({ ratios, control, drug, tier, shap, expla
           {driversIntro}
           {driversBody}
         </div>
-        <div id="slide-change" role="tabpanel" inert={slide !== 1} className="w-full shrink-0 snap-start snap-always">
-          <p className="mb-4 text-sm text-foreground/70 leading-relaxed">
-            How far each biomarker moved from the drug-free cell, largest first. <span className="text-accent">Red</span>: qNet
-            below 0.9, APD50 or APD90 above 1.1, or any other biomarker that moved more than 10%.{' '}
-
-          </p>
-          {changeBody}
+        <div id={`slide-${slides[1].id}`} role="tabpanel" inert={slide !== 1} className="w-full shrink-0 snap-start snap-always">
+          {hasRaw ? (
+            <>
+              <p className="mb-4 text-sm text-foreground/70 leading-relaxed">
+                How far each biomarker moved from the drug-free cell, largest first. <span className="text-accent">Red</span>: qNet
+                below 0.9, APD50 or APD90 above 1.1, or any other biomarker that moved more than 10%.
+              </p>
+              {changeBody}
+            </>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-foreground/70 leading-relaxed">
+                {'The 11 values entered for this run, in input order.'}
+              </p>
+              {valuesBody}
+            </>
+          )}
         </div>
       </div>
     </section>

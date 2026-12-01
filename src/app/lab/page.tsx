@@ -13,7 +13,7 @@ import BiomarkerList from './components/report/BiomarkerList';
 import RiskLabel from './components/report/RiskLabel';
 import ReportDownloadControls from './components/report/ReportDownloadControls';
 import StageMonitor, { type Stage, type StageState } from './components/report/StageMonitor';
-import { primaryBtn } from './components/report/ui';
+import { primaryBtnSm } from './components/report/ui';
 import { type Report, clearLabReport, retryLabExplain, submitLabReport, useLabReport } from './useLabReport';
 
 /*
@@ -121,21 +121,21 @@ export default function DigitalLabPage() {
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="w-full max-w-5xl mx-auto flex flex-col gap-14 md:gap-20 pt-6 pb-20"
           >
-            <div className="flex flex-wrap items-center justify-between gap-4 px-1">
-              <p className="min-w-0 text-sm text-foreground/70 leading-snug">
+            <div className="flex items-center justify-between gap-3 px-1 sm:items-end sm:gap-4">
+              <p className="min-w-0 text-sm text-foreground/70 leading-snug sm:pb-2">
                 Result for <span className="hidden sm:inline">the 11 ratios you entered</span><span className="sm:hidden">your 11 ratios</span>
               </p>
-              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                <ReportDownloadControls
-                  recordId={report.predictionId}
-                  kind="digital_lab"
-                  disabled={report.explaining || !report.predictionId}
-                  disabledHint={report.explaining ? 'Preparing explanation...' : 'Report record not found.'}
-                />
-                <button type="button" onClick={clearLabReport} className={`${primaryBtn} max-sm:px-3.5 max-sm:py-2 max-sm:text-xs`}>
-                  New prediction
-                </button>
-              </div>
+              <ReportDownloadControls
+                recordId={report.predictionId}
+                kind="digital_lab"
+                disabled={report.explaining || !report.predictionId}
+                disabledHint={report.explaining ? 'Preparing explanation...' : 'Report record not found.'}
+                action={
+                  <button type="button" onClick={clearLabReport} className={primaryBtnSm}>
+                    New prediction
+                  </button>
+                }
+              />
             </div>
 
             <RiskVerdict tier={report.tier} prediction={report.prediction} />
@@ -148,6 +148,7 @@ export default function DigitalLabPage() {
               explaining={report.explaining}
               shapError={report.shapError}
               onExplain={retryLabExplain}
+              showInputs
             />
           </motion.div>
         )}
