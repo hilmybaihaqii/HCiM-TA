@@ -1,5 +1,6 @@
 'use client';
 
+import Logo from '@/components/brand/Logo';
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -118,7 +119,7 @@ export default function NotFound() {
 
       <motion.header {...rise(0)} className="relative flex items-center justify-between gap-4">
         <Link href="/" className="text-lg md:text-xl font-medium tracking-tight transition-opacity hover:opacity-60">
-          cardivex<span className="text-accent">.</span>
+          <Logo />
         </Link>
         <span className="font-mono text-xs tracking-[0.2em] text-black/45">ERROR 404</span>
       </motion.header>

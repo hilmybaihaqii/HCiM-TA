@@ -1,5 +1,6 @@
 'use client';
 
+import Logo from '@/components/brand/Logo';
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -96,7 +97,7 @@ export default function Footer() {
               href="/"
               className="text-3xl font-medium tracking-tighter text-foreground hover:opacity-80 transition-opacity"
             >
-              cardivex<span className="text-accent">.</span>
+              <Logo />
             </Link>
             <p className="mt-6 text-sm text-muted max-w-sm leading-relaxed">
               Advanced <span className="italic font-medium text-foreground">in silico</span> modeling for cardiac safety and animal-free research. Redefining predictive precision.

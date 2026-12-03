@@ -38,11 +38,11 @@ export default function RootLayout({
     // suppressHydrationWarning: skrip di bawah boleh menambah atribut data-splash-seen sebelum React hidup
     <html lang="en" className={`${figtree.variable} font-sans`} suppressHydrationWarning>
       <head>
-        {/* Sebelum halaman tergambar: kalau splash sudah pernah tampil di tab ini, sembunyikan lapisannya
+        {/* Sebelum halaman tergambar: kalau splash sudah tampil di tab ini, sembunyikan lapisannya
             yang ikut dirender server, supaya tidak berkedip sesaat sebelum React menghapusnya. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: "try{if(sessionStorage.getItem('hasSeenSplash')==='true'||/[?&]login=success/.test(location.search))document.documentElement.setAttribute('data-splash-seen','')}catch(e){}",
+            __html: "try{if(sessionStorage.getItem('cardivex-splash-seen')==='1'||/[?&]login=success/.test(location.search))document.documentElement.setAttribute('data-splash-seen','')}catch(e){}",
           }}
         />
         {/* Pengguna bahasa Indonesia: tahan tampilan sampai teks diganti; batas waktu mencegah layar kosong */}
