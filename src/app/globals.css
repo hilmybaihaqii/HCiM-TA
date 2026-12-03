@@ -189,14 +189,26 @@ html[data-splash-seen] [data-splash] {
   .blob-drift { animation: none !important; }
 }
 
-/* Kustomisasi kursor kustom (jika menggunakan custom cursor) */
+/* Kursor kustom. Kursor bawaan baru disembunyikan setelah kursor kustom benar-benar terpasang
+   (atribut dipasang oleh components/ui/CustomCursor.tsx). Kalau JavaScript tertunda atau gagal,
+   kursor bawaan tetap terlihat, jadi halaman tidak pernah terasa "mati". */
 @media (pointer: fine) {
-  body,
-  a,
-  button,
-  .cursor-pointer {
+  html[data-custom-cursor] body,
+  html[data-custom-cursor] a,
+  html[data-custom-cursor] button,
+  html[data-custom-cursor] .cursor-pointer {
     cursor: none !important;
   }
+}
+
+/* Pengaman splash tanpa JavaScript: lapisan splash yang ikut dirender server menutupi seluruh layar.
+   Bila halaman gagal/terlambat "hidup" (data-splash-live tidak pernah dipasang), lapisan itu
+   menghilang sendiri setelah 5 detik dan tidak lagi menghalangi klik. */
+[data-splash]:not([data-splash-live]) > * {
+  animation: splash-ssr-failsafe 0.4s ease-out 5s forwards;
+}
+@keyframes splash-ssr-failsafe {
+  to { opacity: 0; visibility: hidden; }
 }
 /* 404: jarum kompas yang terus mencari arah (hanya transform, mulus) */
 @keyframes compass-search {
@@ -406,4 +418,19 @@ html {
 
 
 
+
+
+/* =====================================================
+   Logo "Gate" (components/brand/Logo.tsx)
+   ===================================================== */
+/* Hover pada tautan logo: molekul mundur sedikit lalu siap menempel lagi */
+a > .logo > .logo-mark .logo-dot {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+a:hover > .logo > .logo-mark .logo-dot {
+  transform: translateX(4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  a > .logo > .logo-mark .logo-dot { transition: none; }
+}
 

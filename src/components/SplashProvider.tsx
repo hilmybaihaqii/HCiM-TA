@@ -15,33 +15,49 @@ export interface SplashContextType {
 
 const SplashContext = createContext<SplashContextType | undefined>(undefined);
 
-const SEEN_KEY = 'hasSeenSplash';
+/**
+ * Splash diputar sekali setiap kali pengunjung masuk ke web (tab atau jendela baru). Refresh dan
+ * kembali ke beranda di tab yang sama tidak memutarnya lagi. Disimpan di sessionStorage (per tab).
+ * Skrip di <head> (app/layout.tsx) membaca kunci yang sama sebelum halaman tergambar.
+ */
+export const SPLASH_SEEN_KEY = 'cardivex-splash-seen';
+const SEEN_KEY = SPLASH_SEEN_KEY;
+
+/** Tandai splash sudah ditonton (dipanggil saat intro mulai & saat selesai) */
+export function markSplashSeen() {
+  try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage diblokir: splash tampil lagi lain kali */ }
+}
+
+/**
+ * Status "sudah pernah melihat splash" dibaca SEKALI per halaman. Kalau dibaca ulang setiap render,
+ * menandai splash di tengah intro akan langsung menutupnya.
+ */
+let seenAtLoad: boolean | null = null;
+function readSeenOnce(): boolean {
+  if (seenAtLoad !== null) return seenAtLoad;
+  // data-splash-seen dipasang skrip di <head>. Splash-nya sudah disembunyikan CSS, jadi harus dianggap
+  // selesai juga; kalau tidak, hero di landing menunggu splash yang tak terlihat.
+  if (document.documentElement.hasAttribute('data-splash-seen')) return (seenAtLoad = true);
+  try { seenAtLoad = sessionStorage.getItem(SEEN_KEY) === '1'; } catch { seenAtLoad = false; }
+  return seenAtLoad;
+}
 const noop = () => () => {};
 
 /**
  * INVARIANT: SPLASH_MIN_DISPLAY_MS < SPLASH_CHECKPOINT_MS < SPLASH_SAFETY_TIMEOUT_MS
  *
- * - SPLASH_CHECKPOINT_MS (1500ms): titik gerbang di timeline SplashScreen; intro berhenti di sini bila halaman belum siap.
- * - SPLASH_MIN_DISPLAY_MS (1200ms): batas bawah sebelum splash boleh terbuka.
+ * - SPLASH_CHECKPOINT_MS (1850ms): titik gerbang di timeline SplashScreen; intro berhenti di sini bila halaman belum siap.
+ * - SPLASH_MIN_DISPLAY_MS (1400ms): batas bawah sebelum splash boleh terbuka.
  * - SPLASH_SAFETY_TIMEOUT_MS (4000ms): batas tunggu aset 3D. Lewat dari ini splash tetap terbuka dan model
  *   menyusul; orang yang sedang butuh tidak boleh tertahan lama di layar pembuka.
  */
 export const SPLASH_SAFETY_TIMEOUT_MS = 4000;
-export const SPLASH_MIN_DISPLAY_MS = 1200;
-export const SPLASH_CHECKPOINT_MS = 1500;
+export const SPLASH_MIN_DISPLAY_MS = 1400;
+export const SPLASH_CHECKPOINT_MS = 1850;
 
-/** Splash sudah pernah tampil di tab ini (dibaca dari sessionStorage, aman saat render server) */
+/** Splash sudah tampil di tab ini (aman saat render server) */
 function useSeenSplash() {
-  return useSyncExternalStore(
-    noop,
-    () => {
-      // data-splash-seen dipasang skrip di <head> (mis. setelah ?login=success). Splash-nya sudah disembunyikan
-      // CSS, jadi harus dianggap selesai juga; kalau tidak, hero di landing menunggu splash yang tak terlihat.
-      if (document.documentElement.hasAttribute('data-splash-seen')) return true;
-      try { return sessionStorage.getItem(SEEN_KEY) === 'true'; } catch { return false; }
-    },
-    () => false,
-  );
+  return useSyncExternalStore(noop, readSeenOnce, () => false);
 }
 
 export function SplashProvider({ children }: { children: React.ReactNode }) {
@@ -65,14 +81,14 @@ export function SplashProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, []);
 
-  // Selesai: simpan ke sessionStorage supaya splash tidak diulang di tab yang sama
+  // Selesai: simpan supaya splash tidak diulang di tab yang sama (refresh, kembali ke beranda)
   const setSplashDone = useCallback((v: boolean) => {
     setDoneFlag(v);
     if (v) {
       if (typeof window !== 'undefined') {
         (window as unknown as { __curtainLiftTime?: number }).__curtainLiftTime = performance.now();
       }
-      try { sessionStorage.setItem(SEEN_KEY, 'true'); } catch { /* storage diblokir: abaikan */ }
+      markSplashSeen();
     }
   }, []);
 

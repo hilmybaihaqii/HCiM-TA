@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { LOGO_RING } from '@/components/brand/Logo';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { CYCLE_MS, C_H, C_W, DOT, DOT_COUNT, LOADER_H, LOADER_W, cState, dotState } from '@/components/brand/loaderMotion';
 import { motion } from 'framer-motion';
 
 /*
@@ -47,13 +49,12 @@ export default function OpeningLab() {
       role="status"
       aria-live="polite"
     >
-      <motion.span
+      <motion.div
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.9, ease: EASE }}
-        className="text-2xl font-medium tracking-tight"
       >
-        cardivex<span className="text-accent">.</span>
-      </motion.span>
+        <CannonLoader />
+      </motion.div>
 
       <motion.p
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
@@ -61,16 +62,6 @@ export default function OpeningLab() {
         className="mt-10 text-sm text-foreground/60"
       >
         Please wait, opening your lab
-        <span aria-hidden="true" className="ml-1 inline-flex gap-[3px] align-middle">
-          {[0, 0.18, 0.36].map(d => (
-            <motion.span
-              key={d}
-              className="h-[3px] w-[3px] rounded-full bg-current"
-              animate={{ opacity: [0.2, 1, 0.2] }}
-              transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut', delay: d }}
-            />
-          ))}
-        </span>
       </motion.p>
 
       {/* Garis tipis terisi selama layar ini tampil */}
@@ -82,5 +73,74 @@ export default function OpeningLab() {
         />
       </div>
     </motion.div>
+  );
+}
+
+/** Cuplik fungsi gerak menjadi keyframe 60 fps untuk satu siklus */
+function sample(frame: (t: number) => Keyframe): Keyframe[] {
+  const frames: Keyframe[] = [];
+  for (let t = 0; t < CYCLE_MS; t += 1000 / 60) frames.push({ ...frame(t), offset: t / CYCLE_MS });
+  frames.push({ ...frame(CYCLE_MS), offset: 1 });
+  return frames;
+}
+
+/**
+ * Huruf c dari logo menembakkan tiga titik (tiap tembakan beda sudut & jarak), lalu ketiganya memantul
+ * bergiliran seperti indikator "sedang mengetik", memudar, dan berulang selama lab dibuka.
+ * Gerak ada di brand/loaderMotion.ts; Web Animations, hanya transform & opacity, jadi tetap mulus
+ * walau halaman lab sedang dimuat di belakang.
+ */
+function CannonLoader() {
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const c = el.querySelector<SVGSVGElement>('.ol-c');
+    const dots = Array.from(el.querySelectorAll<HTMLElement>('.ol-dot'));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm) {
+      // Tanpa gerak: tiga titik diam di tempat mendaratnya
+      dots.forEach((d, k) => {
+        const s = dotState(CYCLE_MS * 0.7, k);
+        d.style.transform = `translate(${s.x - DOT / 2}px, ${s.y - DOT / 2}px)`;
+        d.style.opacity = '1';
+      });
+      return;
+    }
+    const timing: KeyframeAnimationOptions = { duration: CYCLE_MS, iterations: Infinity };
+    const anims = [
+      c?.animate(sample(t => {
+        const s = cState(t);
+        return { transform: `translateX(${s.x.toFixed(2)}px) rotate(${s.rotate.toFixed(2)}deg) scale(${s.sx.toFixed(3)}, ${s.sy.toFixed(3)})` };
+      }), timing),
+      ...dots.map((d, k) => d.animate(sample(t => {
+        const s = dotState(t, k);
+        return {
+          transform: `translate3d(${(s.x - DOT / 2).toFixed(2)}px, ${(s.y - DOT / 2).toFixed(2)}px, 0) scale(${s.sx.toFixed(3)}, ${s.sy.toFixed(3)})`,
+          opacity: s.opacity,
+        };
+      }), timing)),
+    ];
+    return () => anims.forEach(a => a?.cancel());
+  }, []);
+
+  return (
+    <div ref={root} className="relative text-foreground" style={{ width: LOADER_W, height: LOADER_H }} aria-hidden="true">
+      <svg
+        viewBox="7.5 9.5 40 45"
+        className="ol-c absolute left-0 top-0 overflow-visible will-change-transform"
+        style={{ width: C_W, height: C_H, transformOrigin: '50% 50%' }}
+      >
+        <path d={LOGO_RING} fill="none" stroke="currentColor" strokeWidth={9} strokeLinecap="round" />
+      </svg>
+      {Array.from({ length: DOT_COUNT }, (_, k) => (
+        <span
+          key={k}
+          className="ol-dot absolute left-0 top-0 block rounded-full bg-accent will-change-transform"
+          style={{ width: DOT, height: DOT, opacity: 0 }}
+        />
+      ))}
+    </div>
   );
 }

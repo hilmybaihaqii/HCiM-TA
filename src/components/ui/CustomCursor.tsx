@@ -37,6 +37,8 @@ function Cursor() {
     const d = dot.current;
     const r = ring.current;
     if (!d || !r) return;
+    // Baru sekarang kursor bawaan boleh disembunyikan (lihat globals.css)
+    document.documentElement.setAttribute("data-custom-cursor", "");
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const target = { x: -100, y: -100 };
@@ -78,6 +80,7 @@ function Cursor() {
     document.addEventListener("mouseover", onOver, { passive: true });
     document.documentElement.addEventListener("mouseleave", onLeave);
     return () => {
+      document.documentElement.removeAttribute("data-custom-cursor");
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseover", onOver);
