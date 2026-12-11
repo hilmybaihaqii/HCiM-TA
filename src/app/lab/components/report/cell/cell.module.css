@@ -1,0 +1,51 @@
+.part {
+  cursor: pointer;
+  outline: none;
+}
+
+.part:focus-visible .focus {
+  stroke: var(--action);
+  stroke-width: 2;
+}
+
+/* Lapisan gerak punya lapisan komposit sendiri: animasinya tidak menggambar ulang sel di bawahnya */
+.layer {
+  will-change: transform;
+}
+
+.ion {
+  animation: ion-pass 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  opacity: 0;
+}
+
+.ion:nth-of-type(2) { animation-delay: 0.53s; }
+.ion:nth-of-type(3) { animation-delay: 1.06s; }
+
+@keyframes ion-pass {
+  0% { transform: translateY(-30px); opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translateY(30px); opacity: 0; }
+}
+
+.halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes halo-in {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Corong zoom dari sel yang ditandai di jaringan ke gambar yang diperbesar (lebar ruas yang ditandai ≈ 62px; corong dimulai dari tengah lingkaran, di belakangnya) */
+.zoom {
+  clip-path: polygon(calc(50% - 31px) 0, calc(50% + 31px) 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 14%, transparent), color-mix(in srgb, var(--foreground) 4%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ion { animation: none; opacity: 0; }
+  .halo { animation: none; }
+}

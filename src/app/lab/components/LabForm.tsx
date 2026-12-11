@@ -5,9 +5,7 @@ import { commaDecimal, formatComma, parseDecimal } from '@/lib/decimal';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { BIOMARKERS, COMPOUND_LIBRARY, DATA_SOURCES, type DataSource, type DrugSet } from '@/data/compounds';
-import { getTierColor } from '@/lib/tierColor';
 
-const RISK_LABEL = { low: 'Low risk', intermediate: 'Intermediate risk', high: 'High risk' } as const;
 const SOURCE_LABEL = Object.fromEntries(DATA_SOURCES.map(s => [s.id, s.label])) as Record<DataSource, string>;
 
 /** Pilihan bersegmen (rel abu-abu, pil putih untuk yang aktif) */
@@ -289,7 +287,7 @@ export default function LabForm({ onSubmit, initial }: {
                 </div>
               </div>
               <p className="text-[11px] md:text-xs text-muted leading-relaxed max-w-2xl">
-                Fills in all 11 values with one sample from the CiPA dataset. Pick the data source, then a drug.
+                Fills in all 11 values from the CiPA dataset. Each drug was measured in the lab only a few times, so those few results are repeated into 2,000 samples. The value here is the one sample closest to their average. Pick the data source, then a drug.
               </p>
             </div>
 
@@ -315,7 +313,7 @@ export default function LabForm({ onSubmit, initial }: {
             {/* Catatan jujur tentang kelompok yang sedang dilihat */}
             <p className="mb-4 text-[11px] md:text-xs leading-relaxed text-foreground/60">
               {group === 'training'
-                ? 'The model was trained on these drugs, so its result for them is expected to match the CiPA label.'
+                ? 'The model learned from these drugs during training.'
                 : 'The model never saw these drugs during training, so they show how it handles new compounds.'}
             </p>
 
@@ -332,7 +330,6 @@ export default function LabForm({ onSubmit, initial }: {
                 >
                   {pageDrugs.map(drug => {
                     const isSelected = activePreset === drug.id;
-                    const tier = getTierColor(drug.risk);
                     return (
                       <button
                         key={drug.id}
@@ -349,15 +346,12 @@ export default function LabForm({ onSubmit, initial }: {
                             <span className="min-w-0 truncate text-[15px] font-medium tracking-tight">{drug.name}</span>
                             {isSelected && <Check className="h-4 w-4 shrink-0 text-action" aria-hidden="true" />}
                           </span>
-                          {/* Kelas obat & label risiko CiPA dari dataset */}
-                          <span className="mt-0.5 flex items-baseline justify-between gap-3 text-xs">
-                            <span className="min-w-0 truncate text-foreground/55">{drug.type}</span>
-                            <span className={`shrink-0 font-medium ${tier.text}`}>{RISK_LABEL[drug.risk]}</span>
-                          </span>
+                          {/* Kelas obat. Label risiko CiPA sengaja tidak ditampilkan supaya tidak terbaca sebagai hasil prediksi */}
+                          <span className="mt-0.5 truncate text-xs text-foreground/55">{drug.type}</span>
                         </span>
-                        {/* Asal nilai yang akan diisi: satu sampel nyata dari sumber yang dipilih */}
+                        {/* Asal nilai: satu sampel nyata (terdekat ke rata-rata 2.000 sampel) dari sumber yang dipilih */}
                         <span className={`truncate rounded-b-[inherit] border-t px-3.5 py-2 text-[11px] ${isSelected ? 'border-foreground/12 bg-foreground/[0.03] text-foreground/70' : 'border-foreground/8 bg-foreground/[0.015] text-foreground/55'}`}>
-                          {`1 sample from ${SOURCE_LABEL[source]} data`}
+                          {`1 of 2,000 samples · ${SOURCE_LABEL[source]}`}
                         </span>
                       </button>
                     );
@@ -423,7 +417,7 @@ export default function LabForm({ onSubmit, initial }: {
                   <span className="mt-0.5 text-[11px] text-foreground/55">
                     <span data-i18n-skip>{selectedDrug.name}</span>
                     {' · '}
-                    <span>{`1 sample from ${SOURCE_LABEL[source]} data`}</span>
+                    <span>{`1 of 2,000 samples · ${SOURCE_LABEL[source]}`}</span>
                   </span>
                 )}
               </div>

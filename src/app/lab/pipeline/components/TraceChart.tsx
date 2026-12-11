@@ -255,7 +255,7 @@ export default function TraceChart({
       {/* Tooltip: nilai di depan (kuat), label di belakang */}
       {showHover && readout.length > 0 && (
         <div
-          className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-card border border-foreground/10 bg-surface-white/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-3 py-2.5"
+          className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-card border border-foreground/10 bg-surface-white shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-3 py-2.5"
           style={tipOnLeft ? { right: width - hx + 12 } : { left: hx + 12 }}
         >
           <div className="text-[10px] font-mono uppercase tracking-wider text-muted mb-1.5">
