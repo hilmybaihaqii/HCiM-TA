@@ -61,7 +61,7 @@ const ID_PATTERNS: Pattern[] = [
   [/^Use at least (\d+) characters\.$/, m => `Gunakan minimal ${m[1]} karakter.`],
   [/^Welcome, (.+)\.$/, m => `Selamat datang, ${m[1]}.`],
   [/^See you soon, (.+)\.$/, m => `Sampai jumpa lagi, ${m[1]}.`],
-  [/^1 sample from (Manual|ChanTest|Nanion) data$/, m => `1 sampel dari data ${m[1]}`],
+  [/^1 of 2,000 samples · (Manual|ChanTest|Nanion)$/, m => `1 dari 2.000 sampel · ${m[1]}`],
   [/^for (\S+)$/, m => `untuk ${m[1]}`],
   [/^Show (.+)$/, (m, tr) => `Tampilkan ${tr(m[1])}`],
 ];
@@ -119,7 +119,7 @@ const KO_PATTERNS: Pattern[] = [
   [/^Use at least (\d+) characters\.$/, m => `최소 ${m[1]}자 이상 입력하세요.`],
   [/^Welcome, (.+)\.$/, m => `${m[1]} 님, 환영합니다.`],
   [/^See you soon, (.+)\.$/, m => `${m[1]} 님, 곧 다시 만나요.`],
-  [/^1 sample from (Manual|ChanTest|Nanion) data$/, m => `${m[1]} 데이터의 샘플 1개`],
+  [/^1 of 2,000 samples · (Manual|ChanTest|Nanion)$/, m => `샘플 2,000개 중 1개 · ${m[1]}`],
   [/^for (\S+)$/, m => `${m[1]} 결과`],
   [/^Show (.+)$/, (m, tr) => `${tr(m[1])} 보기`],
 ];

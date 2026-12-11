@@ -8,6 +8,7 @@ import {
 } from '@/lib/pipeline';
 import { getTierColor, getTierCssVar, normalizeTier, type RiskTier } from '@/lib/tierColor';
 import { parsePredictResponse, type PredictionOutput, type ShapData } from '@/lib/predict';
+import { channelBlocks } from '@/lib/channelBlock';
 import RiskVerdict from '../../components/report/RiskVerdict';
 import BiomarkerList from '../../components/report/BiomarkerList';
 import CellDiagram from '../../components/report/CellDiagram';
@@ -181,6 +182,7 @@ export default function PipelineResult({
   const hasVerdict = !!runPrediction || runTier !== 'unknown';
 
   const drug = job.request?.drug ?? job.sim_params?.drug;
+  const blocks = useMemo(() => channelBlocks(job, db), [job, db]);
   const cipaRisk = drug ? db?.drugs[drug.toLowerCase()]?.cipa_risk : undefined;
 
   return (
@@ -238,7 +240,15 @@ export default function PipelineResult({
         emptyDriversMessage="The driver analysis (SHAP) is not available for this simulation run."
       />
 
-      <CellDiagram ratios={job.ratios ?? []} control={job.sim_result?.control_metrics} />
+      <CellDiagram
+        ratios={job.ratios ?? []}
+        control={job.sim_result?.control_metrics}
+        blocks={blocks}
+        apSeries={apSeries}
+        caSeries={caSeries}
+        tracesState={tracesStatus}
+        dosesLabel={doses.length > 1 ? `${Math.min(...doses)}–${Math.max(...doses)}× Cmax` : doses.length ? `${doses[0]}× Cmax` : undefined}
+      />
 
       {/* ---------- 3. Detail: satu pilihan, bukan banyak tab ---------- */}
       <section aria-label="More detail">
