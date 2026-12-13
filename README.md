@@ -14,6 +14,7 @@ simulation, the risk model and the database run on a separate backend.
 
 - [How it works](#how-it-works)
 - [Features](#features)
+- [Languages](#languages)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
@@ -21,6 +22,7 @@ simulation, the risk model and the database run on a separate backend.
 - [Design and data rules](#design-and-data-rules)
 - [Deployment](#deployment)
 - [Team](#team)
+- [Sources](#sources)
 
 ---
 
@@ -63,13 +65,33 @@ Drug data                Heart-cell simulation           Risk model             
 
 | Route | What it does |
 |---|---|
-| `/lab/pipeline` | **Full Pipeline.** Drug data → heart-cell simulation → risk for the mean and for each dose. Three modes: a CiPA drug by name, a new compound (Cmax, hERG, IC50/Hill), or a CiPA drug with your own re-measured values. Shows a per-dose risk strip, the 11 biomarkers (main drivers and drug effect), action-potential and calcium traces, and the raw values behind every ratio. |
-| `/lab` | **Digital Lab.** Enter 11 biomarker ratios from your own simulation and get the risk and its main drivers directly. |
+| `/lab/pipeline` | **Full Pipeline.** Drug data → heart-cell simulation → risk for the mean and for each dose. Three modes: a CiPA drug by name, a new compound (Cmax, hERG, IC50/Hill), or a CiPA drug with your own re-measured values. Shows a per-dose risk strip, the 11 biomarkers (main drivers and drug effect), the cell diagram, action-potential and calcium traces, and the raw values behind every ratio. |
+| `/lab` | **Digital Lab.** Enter 11 biomarker ratios from your own simulation and get the risk and its main drivers directly. A drug button fills all 11 from the CiPA dataset. |
 | `/lab/logs` | **Activity Logs.** Overview of past results (counts and a risk bar chart), with searchable and filterable prediction and SHAP history. |
 | `/lab/profile` | Profile, password change and account deletion. |
 | `/lab/admin` | **Admin only.** Platform overview, account management (search, filter, deactivate, restore) and every sign-in event, prediction and SHAP analysis, searchable by person. |
 
-Other lab behaviour:
+### Inside the cell
+
+The pipeline result ends with a diagram of the cell the simulation actually runs: one ventricular
+cardiomyocyte, taken from a slice of ventricle muscle tissue and enlarged. Only the parts the model
+simulates can be selected — the sodium, L-type calcium and hERG channels, the membrane and the
+sarcoplasmic reticulum. Everything else (sarcomeres, mitochondria, nuclei, T-tubules, intercalated
+discs) is drawn for context and is deliberately not clickable.
+
+Below it, three steps show how this run reached its numbers: the drug blocks channels → each beat
+changes shape → the 11 biomarkers are measured. Biomarkers are never attributed to one channel,
+because each one is measured from the whole beat and the simulation only gives the combined effect.
+
+### Drug buttons in the Digital Lab
+
+Each CiPA drug was measured in the lab only a few times. Those few measurements are turned into
+2,000 samples by quantifying their uncertainty, and the button fills in the one sample closest to
+their average. The interface says this in plain words rather than showing "2,000 samples" alone.
+Drug buttons deliberately carry **no CiPA risk label**, so nothing on the input side can be mistaken
+for the model's answer.
+
+### Other lab behaviour
 
 - Every prediction is followed by its SHAP analysis automatically, so the prediction and SHAP history
   stay one-to-one.
@@ -83,6 +105,21 @@ Other lab behaviour:
 
 ---
 
+## Languages
+
+The interface ships in **English, Indonesian and Korean**, switchable from the navbar.
+
+English is the source language: it lives in the components themselves, so nothing is wrapped in a
+`t()` call. The other two are applied after render by walking the DOM and swapping text nodes
+(`src/i18n/domTranslator.ts`), using an exact-match dictionary per language plus regex rules for
+text that contains numbers.
+
+Adding or changing a sentence therefore means updating `src/i18n/id.json` and `src/i18n/ko.json`
+with the exact English string as the key. Text that must stay as written (drug names, units,
+biomarker ids, citations) carries `data-i18n-skip`.
+
+---
+
 ## Tech stack
 
 | Area | Tools |
@@ -93,7 +130,8 @@ Other lab behaviour:
 | 3D | three.js, React Three Fiber, drei |
 | Icons | lucide-react, react-icons |
 | Onboarding | react-joyride (guided tour in the Digital Lab) |
-| Charts | Hand-written inline SVG, no chart library |
+| Charts & diagrams | Hand-written inline SVG, no chart library |
+| Languages | Own DOM translator, no i18n library |
 
 ---
 
@@ -157,14 +195,22 @@ src/
 │       ├── profile/           Account settings
 │       ├── admin/             Users and system logs (admin only)
 │       └── components/        Lab shell (navbar, footer, form) and the shared risk report
+│           └── report/cell/   Cell diagram: parts, geometry, SVG art, channels → biomarkers
 ├── components/                Public-site layout, sections, 3D heart, session guard
 ├── data/                      Static content: articles, standards, team, CiPA compounds
+├── i18n/                      Indonesian & Korean: dictionaries, DOM translator, switcher
+│   ├── domTranslator.ts       Walks the DOM and swaps text nodes after render
+│   ├── patterns.ts            Regex rules for text that contains numbers
+│   └── id.json  ko.json       Exact-match dictionaries, keyed by the English string
+├── proxy.ts                   Keeps a signed-in visitor inside the lab
 └── lib/                       API helpers and shared logic
     ├── api.ts                 fetch wrapper (same-origin, cookies)
     ├── pipeline.ts            Simulation jobs, drug database, biomarker helpers
     ├── predict.ts             Risk model and SHAP calls with retry
+    ├── channelBlock.ts        Hill equation: how much of each current the drug blocks
     ├── historyCache.ts        Cache for history requests
     ├── biomarkerHighlight.ts  When a ratio counts as a strong change
+    ├── downloadReport.ts      Result as a downloadable report
     └── tierColor.ts           Colours per risk tier
 ```
 
@@ -206,6 +252,14 @@ The backend runs on a free hosting plan, so the frontend keeps requests low:
   - Elsewhere, red means risk or a strong change.
 - **Tier colours.** Teal is low, amber is intermediate, crimson is high, everywhere in the app.
 - **Plain language.** Labels a lab scientist would say out loud, with no marketing lines.
+- **Say what the data really is.** Where numbers come from a small experiment that was resampled, the
+  interface says so instead of showing only the larger number.
+- **No answer on the input side.** The CiPA risk label of a drug is never shown next to the inputs,
+  so it cannot be read as the model's prediction.
+- **Draw only what is simulated as interactive.** In the cell diagram, anything the model does not
+  simulate is drawn for context and cannot be clicked.
+- **One biomarker is never pinned to one channel.** Each is measured from the whole beat, so the
+  diagram shows the combined effect and never splits a change by channel.
 
 ---
 
@@ -228,3 +282,23 @@ build fails without it, and Vercel keeps the last working deployment live.
 | Ali Ikhsanul Qauli | AI & Robotics Advisor | Robotics and AI Eng., Universitas Airlangga |
 | Muhammad Adnan Pramudito | Medical IT Convergence Advisor | Kumoh National Institute of Technology |
 | Prof. Ki Moo Lim | Principal Scientific Advisor | Medical IT Convergence Eng., Kumoh National Institute of Technology |
+
+---
+
+## Sources
+
+The science the interface describes, with the DOI of each paper.
+
+| Used for | Paper |
+|---|---|
+| The heart-cell model | O'Hara et al., 2011 — [10.1371/journal.pcbi.1002061](https://doi.org/10.1371/journal.pcbi.1002061) |
+| The CiPA version of that model | Dutta et al., 2017 — [10.3389/fphys.2017.00616](https://doi.org/10.3389/fphys.2017.00616) |
+| The dynamic hERG block | Li et al., 2017 — [10.1161/CIRCEP.116.004628](https://doi.org/10.1161/CIRCEP.116.004628) |
+| Risk assessment and the Manual dataset | Li et al., 2019 — [10.1002/cpt.1184](https://doi.org/10.1002/cpt.1184) |
+| The ChanTest and Nanion datasets | Han et al., 2020 — [10.1016/j.vascn.2020.106890](https://doi.org/10.1016/j.vascn.2020.106890) |
+| The 2,000 samples per drug | Chang et al., 2017 — [10.3389/fphys.2017.00917](https://doi.org/10.3389/fphys.2017.00917) |
+| Calcium handling in the cell | Bers, 2002 — [10.1038/415198a](https://doi.org/10.1038/415198a) |
+| hERG and arrhythmia | Sanguinetti & Tristani-Firouzi, 2006 — [10.1038/nature04710](https://doi.org/10.1038/nature04710) |
+| The other cell types in the heart | Litviňuková et al., 2020 — [10.1038/s41586-020-2797-4](https://doi.org/10.1038/s41586-020-2797-4) |
+
+Raw ion-channel data comes from the FDA's CiPA repository, [github.com/FDA/CiPA](https://github.com/FDA/CiPA).

@@ -182,6 +182,14 @@ function useDrugDb(enabled: boolean) {
   return db;
 }
 
+/** Apakah balasan ini benar-benar membawa titik kurva (bukan objek trace kosong) */
+function hasTraceData(pipe: NonNullable<RunDetailResponse['pipeline']>) {
+  const t = pipe.traces;
+  if (!t) return false;
+  const filled = (tr?: Trace | null) => !!tr && Array.isArray(tr.time) && tr.time.length > 1;
+  return filled(t.trace) || filled(t.control_trace) || (t.traces_by_dose ?? []).some(filled);
+}
+
 /** Trace AP/kalsium dimuat setelah detail utama tampil, jadi vonis & biomarker tidak menunggu payload besar */
 function useRunTraces(runId: string, enabled: boolean) {
   const [state, setState] = useState<{ id: string; pipe: RunDetailResponse['pipeline'] | null; status: TracesStatus }>(() => {
@@ -196,7 +204,8 @@ function useRunTraces(runId: string, enabled: boolean) {
     api(`/api/history/runs/${encodeURIComponent(runId)}?include_traces=true`)
       .then((res: RunDetailResponse) => {
         if (!alive) return;
-        if (res?.pipeline) tracesMemoryCache.set(runId, res.pipeline);
+        // Hanya simpan di cache kalau trace-nya benar-benar ikut, supaya "Try again" bisa meminta ulang
+        if (res?.pipeline && hasTraceData(res.pipeline)) tracesMemoryCache.set(runId, res.pipeline);
         setState({ id: runId, pipe: res?.pipeline ?? null, status: 'ready' });
       })
       .catch(err => {
@@ -206,7 +215,11 @@ function useRunTraces(runId: string, enabled: boolean) {
     return () => { alive = false; };
   }, [runId, enabled, attempt]);
 
-  const retry = () => { setState(s => ({ ...s, status: 'loading' })); setAttempt(a => a + 1); };
+  const retry = () => {
+    tracesMemoryCache.delete(runId);
+    setState(s => ({ ...s, status: 'loading' }));
+    setAttempt(a => a + 1);
+  };
   return { ...state, retry };
 }
 
