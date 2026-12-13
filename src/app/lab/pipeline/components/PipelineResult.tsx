@@ -281,7 +281,15 @@ export default function PipelineResult({
             ) : apSeries.length > 0 || caSeries.length > 0 ? (
               <TracesSection apSeries={apSeries} caSeries={caSeries} highlight={selected === 'mean' ? null : doseSeriesLabel(selected)} />
             ) : (
-              <p className="py-16 text-center text-sm text-foreground/60">No trace data was recorded for this run.</p>
+              /* Status 'ready' tetapi tidak ada titik. Paling sering karena catatan lama sudah melewati
+                 masa simpan riwayat; bisa juga trace gagal ikut terkirim, jadi muat ulang tetap ditawarkan. */
+              <div className="py-12 flex flex-col items-center gap-3 text-center">
+                <p className="text-sm text-foreground/70">No trace data for this run.</p>
+                <p className="max-w-sm text-xs text-foreground/55 leading-relaxed">
+                  The biomarkers and the risk are kept, but the full curves are only stored for a limited time after a run.
+                </p>
+                {onRetryTraces && <button type="button" onClick={onRetryTraces} className={`${secondaryBtn} mt-1`}>Try again</button>}
+              </div>
             )
           )}
           {detail === 'doses' && (

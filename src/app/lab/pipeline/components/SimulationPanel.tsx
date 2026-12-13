@@ -37,24 +37,45 @@ export const doseSeriesLabel = (dose: number) => `${dose}× Cmax`;
    TRACE: dua chart sinkron (hover, zoom, legend dipakai bersama)
    ========================================================= */
 
+/**
+ * Satu kolom trace menjadi array angka yang siap digambar, atau null kalau tidak ada isinya.
+ * Dua hal yang pernah membuat chart tampil kosong (sumbu dan legend ada, kurva tidak) ditangani di sini:
+ * riwayat run mengisi trace yang belum termuat dengan array kosong, dan backend kadang mengirim
+ * angka sebagai string sehingga Number.isFinite menolak semuanya.
+ */
+function toNums(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length < 2) return null;
+  const out = new Array<number>(v.length);
+  let anyFinite = false;
+  for (let i = 0; i < v.length; i++) {
+    const n = typeof v[i] === 'number' ? (v[i] as number) : Number(v[i]);
+    out[i] = n;
+    if (Number.isFinite(n)) anyFinite = true;
+  }
+  return anyFinite ? out : null;
+}
+
 /** Data kurva AP & kalsium per dosis + kontrol */
 export function useTraceSeries(job: PipelineJob) {
   const r = job.sim_result;
   const fallbackDose = job.sim_params?.dose ?? 2;
   return useMemo(() => {
-    if (!r) return { apSeries: [] as Series[], caSeries: [] as Series[] };
-    const runs = getRuns(r, fallbackDose);
-    const control = r.control_trace;
-    return {
-      apSeries: [
-        ...(control ? [{ label: CONTROL_LABEL, x: control.time, y: control.voltage, color: CONTROL_COLOR, dashed: true }] : []),
-        ...runs.map((t, i) => ({ label: doseSeriesLabel(t.dose), x: t.time, y: t.voltage, color: DOSE_COLORS[i % 4] })),
-      ],
-      caSeries: [
-        ...(control ? [{ label: CONTROL_LABEL, x: control.time, y: control.cai.map(v => v * 1e6), color: CONTROL_COLOR, dashed: true }] : []),
-        ...runs.map((t, i) => ({ label: doseSeriesLabel(t.dose), x: t.time, y: t.cai.map(v => v * 1e6), color: DOSE_COLORS[i % 4] })),
-      ],
+    const apSeries: Series[] = [];
+    const caSeries: Series[] = [];
+    if (!r) return { apSeries, caSeries };
+
+    const add = (label: string, t: Trace | undefined, color: string, dashed?: boolean) => {
+      const x = toNums(t?.time);
+      if (!t || !x) return;
+      const voltage = toNums(t.voltage);
+      if (voltage) apSeries.push({ label, x, y: voltage, color, dashed });
+      const cai = toNums(t.cai);
+      if (cai) caSeries.push({ label, x, y: cai.map(v => v * 1e6), color, dashed });
     };
+
+    add(CONTROL_LABEL, r.control_trace, CONTROL_COLOR, true);
+    getRuns(r, fallbackDose).forEach((t, i) => add(doseSeriesLabel(t.dose), t, DOSE_COLORS[i % 4]));
+    return { apSeries, caSeries };
   }, [r, fallbackDose]);
 }
 
